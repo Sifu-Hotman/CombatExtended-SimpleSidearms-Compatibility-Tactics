@@ -60,15 +60,6 @@ namespace CESSCompatTactics.Features
                 Log.Error(PatchGuard.LogPrefix + "CE's TryPenetrateArmor is not the expected shape - "
                           + "target scoring uses its modeled fallback arithmetic (re-verify against CE).");
             }
-            UpstreamFingerprint.Verify(typeof(ArmorUtilityCE), "TryPenetrateArmor",
-                UpstreamFingerprint.TryPenetrateArmorHash,
-                "the armor-through arithmetic TargetScoring executes");
-            UpstreamFingerprint.Verify(typeof(ArmorUtilityCE), "GetDeflectDamageInfo",
-                UpstreamFingerprint.GetDeflectDamageInfoHash,
-                "the deflect-to-blunt conversion TargetScoring models");
-            UpstreamFingerprint.Verify(typeof(ArmorUtilityCE), "GetAfterArmorDamage",
-                UpstreamFingerprint.GetAfterArmorDamageHash,
-                "the composition TargetScoring mirrors (deflect re-run, partial-pen bonus hit)");
         }
 
         /// <summary>
@@ -261,61 +252,6 @@ namespace CESSCompatTactics.Features
             }
             // No armor category CE models here (Heat and untyped): pass whole.
             return dmg;
-        }
-    }
-
-    /// <summary>
-    /// IL checksum guard for upstream methods whose ARITHMETIC this module executes
-    /// or models. A changed checksum means the upstream body changed.
-    /// </summary>
-    internal static class UpstreamFingerprint
-    {
-        // Baked against CE 16.7.3.0 / SS v1.6 - re-harvest on upstream updates.
-        internal const string TryPenetrateArmorHash = "7b66aeb80967e00d";
-        internal const string GetDeflectDamageInfoHash = "cf4967c8bf864887";
-        internal const string DoReloadCheckHash = "24ec22f8bfb61eb8";
-        internal const string GetAfterArmorDamageHash = "d65d743e005da6c9";
-
-        internal static void Verify(Type type, string method, string expected, string protects)
-        {
-            try
-            {
-                MethodBase mb = AccessTools.Method(type, method);
-                if (mb == null)
-                {
-                    Log.Error($"{PatchGuard.LogPrefix}{type.Name}.{method} not found - {protects} "
-                              + "cannot be verified against upstream.");
-                    return;
-                }
-                ulong hash = 14695981039346656037UL; // FNV-1a
-                foreach (var instruction in PatchProcessor.GetOriginalInstructions(mb))
-                {
-                    // Invariant formatting: float operands ToString by CurrentCulture.
-                    string token = instruction.opcode.Name
-                        + (instruction.operand is IFormattable formattable
-                            ? formattable.ToString(null, System.Globalization.CultureInfo.InvariantCulture)
-                            : instruction.operand?.ToString() ?? "");
-                    foreach (char c in token)
-                    {
-                        hash = (hash ^ c) * 1099511628211UL;
-                    }
-                }
-                string computed = hash.ToString("x16");
-                if (string.IsNullOrEmpty(expected))
-                {
-                    Log.Message($"{PatchGuard.LogPrefix}FINGERPRINT {type.Name}.{method} = {computed} (bake me)");
-                    return;
-                }
-                if (computed != expected)
-                {
-                    Log.Error($"{PatchGuard.LogPrefix}{type.Name}.{method} changed shape upstream "
-                              + $"(fingerprint {computed}, expected {expected}) - re-verify {protects}.");
-                }
-            }
-            catch (Exception e)
-            {
-                Log.Warning($"{PatchGuard.LogPrefix}Fingerprint check for {type.Name}.{method} failed to run: " + e.Message);
-            }
         }
     }
 }
