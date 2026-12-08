@@ -76,7 +76,7 @@ namespace CESSCompatTactics
             var harmony = new Harmony(HarmonyId);
             int applied = 0;
             var failures = new System.Collections.Generic.List<string>();
-            // Two of TargetScoring's upstream fingerprints live in its static ctor
+            // TargetScoring binds CE in its static ctor; surface a failed bind at boot, not first combat
             try
             {
                 System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(
